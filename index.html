@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="每日清單">
+<title>每日清單</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--text:#1f2a24;--muted:#78837c;--accent:#3a9a6b;--soft:#dff1e7;--line:#e5e3dc;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121614;--card:#1c211e;--text:#e8ede9;--muted:#8d9a92;--accent:#4fb985;--soft:#23382d;--line:#2b322d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121614;--card:#1c211e;--text:#e8ede9;--muted:#8d9a92;--accent:#4fb985;--soft:#23382d;--line:#2b322d;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;line-height:1.5}
+main{max-width:520px;margin:0 auto;padding:20px 16px 110px}
+h1{font-size:26px;margin:4px 0 2px}
+.sub{color:var(--muted);font-size:14px;margin-bottom:14px}
+.bar{height:10px;background:var(--line);border-radius:99px;overflow:hidden;margin:12px 0 6px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .25s}
+.banner{background:var(--soft);border-radius:12px;padding:10px 12px;margin:10px 0;display:flex;justify-content:space-between;align-items:center;font-size:14px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.link{color:var(--accent);font-weight:600}
+.row{width:100%;display:flex;align-items:center;gap:14px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:10px 0;font-size:17px}
+.box{flex:none;width:28px;height:28px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;color:#fff;font-weight:700}
+.row.on{background:var(--soft);border-color:var(--accent)}
+.row.on .box{background:var(--accent);border-color:var(--accent)}
+.row.on span:last-child{color:var(--muted);text-decoration:line-through}
+.nav{display:flex;justify-content:space-between;align-items:center;margin:6px 0 12px}
+.nav b{font-size:18px}.nav button{font-size:22px;padding:4px 14px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.wd{text-align:center;color:var(--muted);font-size:12px}
+.c{aspect-ratio:1;border-radius:10px;background:color-mix(in srgb,var(--accent) var(--p),var(--card));border:1px solid var(--line);font-size:14px}
+.c.hi{color:#fff}.c.fut{opacity:.35}.c.tdy{outline:2px solid var(--text);outline-offset:1px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.st{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.st b{display:block;font-size:22px}.st small{color:var(--muted)}
+.hint{color:var(--muted);font-size:13px;margin-top:12px}
+.set{display:flex;gap:8px;margin:8px 0}
+input{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.btn{background:var(--accent);color:#fff;border-radius:10px;padding:0 16px;font-weight:600}
+.del{color:#c0504d;padding:0 8px;font-size:20px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px))}
+nav.tabs button{flex:1;max-width:160px;padding:10px 0;font-size:15px;color:var(--muted);border-radius:10px}
+nav.tabs button.on{color:var(--accent);font-weight:700}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav class="tabs" id="tabs"></nav>
+<script>
+var KEY='routine-v1';
+var DEFAULT=['早睡（23:00 前）','早起','喝足水','三餐定時','吃蔬菜水果','不吃宵夜','運動或散步'];
+var state=load();
+var tab='today';
+var sel=key(new Date());
+var vy=new Date().getFullYear(),vm=new Date().getMonth();
+function load(){
+  try{var r=localStorage.getItem(KEY);if(r){var s=JSON.parse(r);if(s&&s.items&&s.days)return s}}catch(e){}
+  return {items:DEFAULT.map(function(n,i){return {id:'i'+i,name:n}}),days:{}};
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+function pad(n){return String(n).padStart(2,'0')}
+function key(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function parse(k){var a=k.split('-').map(Number);return new Date(a[0],a[1]-1,a[2])}
+function esc(s){return s.replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function done(k){var s=state.days[k]||[];return state.items.filter(function(i){return s.indexOf(i.id)>=0}).length}
+function ratio(k){return state.items.length?done(k)/state.items.length:0}
+function streak(){var d=new Date();if(ratio(key(d))<1)d.setDate(d.getDate()-1);var n=0;while(ratio(key(d))>=1){n++;d.setDate(d.getDate()-1)}return n}
+var WD='日一二三四五六';
+
+function vToday(){
+  var d=parse(sel),isT=sel===key(new Date()),n=done(sel),t=state.items.length,p=t?Math.round(n/t*100):0;
+  var h='<h1>'+(d.getMonth()+1)+' 月 '+d.getDate()+' 日 週'+WD[d.getDay()]+'</h1>';
+  h+='<div class="sub">'+(t&&n===t?'全部完成，今天做得很好！':'已完成 '+n+' / '+t+' 項')+'</div>';
+  h+='<div class="bar"><i style="width:'+p+'%"></i></div>';
+  if(!isT)h+='<div class="banner"><span>正在查看／補登過往日期</span><button class="link" data-a="gotoday">回到今天</button></div>';
+  state.items.forEach(function(it){
+    var on=(state.days[sel]||[]).indexOf(it.id)>=0;
+    h+='<button class="row'+(on?' on':'')+'" data-a="tg" data-id="'+it.id+'"><span class="box">'+(on?'✓':'')+'</span><span>'+esc(it.name)+'</span></button>';
+  });
+  if(!t)h+='<div class="hint">還沒有項目，請到「設定」新增。</div>';
+  return h;
+}
+function vHist(){
+  var first=new Date(vy,vm,1),days=new Date(vy,vm+1,0).getDate(),tk=key(new Date()),cells='',i,d;
+  for(i=0;i<first.getDay();i++)cells+='<div></div>';
+  var sum=0,cnt=0,full=0;
+  for(d=1;d<=days;d++){
+    var k=vy+'-'+pad(vm+1)+'-'+pad(d),r=ratio(k),fut=k>tk;
+    if(!fut){sum+=r;cnt++;if(r>=1)full++}
+    cells+='<button class="c'+(r>=.6?' hi':'')+(fut?' fut':'')+(k===tk?' tdy':'')+'" data-a="pick" data-k="'+k+'" style="--p:'+Math.round(r*100)+'%">'+d+'</button>';
+  }
+  var h='<div class="nav"><button data-a="prev">‹</button><b>'+vy+' 年 '+(vm+1)+' 月</b><button data-a="next">›</button></div>';
+  h+='<div class="grid">'+WD.split('').map(function(w){return '<div class="wd">'+w+'</div>'}).join('')+cells+'</div>';
+  h+='<div class="stats"><div class="st"><b>'+streak()+'</b><small>連續全勾天數</small></div><div class="st"><b>'+full+'</b><small>本月全勾天數</small></div><div class="st"><b>'+(cnt?Math.round(sum/cnt*100):0)+'%</b><small>本月平均完成</small></div></div>';
+  h+='<div class="hint">顏色越深代表完成越多。點日期可以查看或補勾。</div>';
+  return h;
+}
+function vSet(){
+  var h='<h1>設定</h1><div class="sub">可以修改、刪除或新增每日項目，過往紀錄會保留。</div>';
+  state.items.forEach(function(it){
+    h+='<div class="set"><input value="'+esc(it.name)+'" data-a="ren" data-id="'+it.id+'"><button class="del" data-a="del" data-id="'+it.id+'" aria-label="刪除">✕</button></div>';
+  });
+  h+='<div class="set"><input id="new" placeholder="新增項目…"><button class="btn" data-a="add">新增</button></div>';
+  h+='<div class="hint">資料只存在這支手機的瀏覽器裡。請固定從主畫面圖示開啟，紀錄才會連貫。</div>';
+  return h;
+}
+function render(){
+  $app=document.getElementById('app');
+  $app.innerHTML=tab==='today'?vToday():tab==='hist'?vHist():vSet();
+  var T=[['today','今天'],['hist','紀錄'],['set','設定']];
+  document.getElementById('tabs').innerHTML=T.map(function(t){return '<button class="'+(tab===t[0]?'on':'')+'" data-a="tab" data-t="'+t[0]+'">'+t[1]+'</button>'}).join('');
+}
+document.addEventListener('click',function(e){
+  var b=e.target.closest('[data-a]');if(!b)return;var a=b.dataset.a;
+  if(a==='ren')return;
+  if(a==='tab'){tab=b.dataset.t;if(tab==='today')sel=key(new Date())}
+  else if(a==='tg'){var s=state.days[sel]||(state.days[sel]=[]),x=s.indexOf(b.dataset.id);if(x<0)s.push(b.dataset.id);else s.splice(x,1);save()}
+  else if(a==='pick'){if(b.classList.contains('fut'))return;sel=b.dataset.k;tab='today'}
+  else if(a==='gotoday'){sel=key(new Date())}
+  else if(a==='prev'){vm--;if(vm<0){vm=11;vy--}}
+  else if(a==='next'){vm++;if(vm>11){vm=0;vy++}}
+  else if(a==='del'){state.items=state.items.filter(function(i){return i.id!==b.dataset.id});save()}
+  else if(a==='add'){var v=document.getElementById('new').value.trim();if(!v)return;state.items.push({id:'i'+Date.now(),name:v});save()}
+  render();
+});
+document.addEventListener('change',function(e){
+  if(e.target.dataset&&e.target.dataset.a==='ren'){
+    var it=state.items.find(function(i){return i.id===e.target.dataset.id}),v=e.target.value.trim();
+    if(it&&v){it.name=v;save()}
+  }
+});
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&tab==='today'&&sel!==key(new Date())&&!window.__manual){}});
+render();
+</script>
+</body>
+</html>
