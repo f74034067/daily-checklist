@@ -37,6 +37,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
 .st{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
 .st b{display:block;font-size:22px}.st small{color:var(--muted)}
+.trophy{text-align:center;font-size:64px;line-height:1.2;margin:6px 0 0;animation:pop .5s ease-out}
+@keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.2)}100%{transform:scale(1);opacity:1}}
+.c .tr{display:block;font-size:11px;line-height:1}
 .hint{color:var(--muted);font-size:13px;margin-top:12px}
 .set{display:flex;gap:8px;margin:8px 0}
 input{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
@@ -74,7 +77,8 @@ var WD='日一二三四五六';
 function vToday(){
   var d=parse(sel),isT=sel===key(new Date()),n=done(sel),t=state.items.length,p=t?Math.round(n/t*100):0;
   var h='<h1>'+(d.getMonth()+1)+' 月 '+d.getDate()+' 日 週'+WD[d.getDay()]+'</h1>';
-  h+='<div class="sub">'+(t&&n===t?'全部完成，今天做得很好！':'已完成 '+n+' / '+t+' 項')+'</div>';
+  if(t&&n===t)h+='<div class="trophy">🏆</div><div class="sub" style="text-align:center">全部完成，今天做得很好！</div>';
+  else h+='<div class="sub">已完成 '+n+' / '+t+' 項</div>';
   h+='<div class="bar"><i style="width:'+p+'%"></i></div>';
   if(!isT)h+='<div class="banner"><span>正在查看／補登過往日期</span><button class="link" data-a="gotoday">回到今天</button></div>';
   state.items.forEach(function(it){
@@ -91,11 +95,11 @@ function vHist(){
   for(d=1;d<=days;d++){
     var k=vy+'-'+pad(vm+1)+'-'+pad(d),r=ratio(k),fut=k>tk;
     if(!fut){sum+=r;cnt++;if(r>=1)full++}
-    cells+='<button class="c'+(r>=.6?' hi':'')+(fut?' fut':'')+(k===tk?' tdy':'')+'" data-a="pick" data-k="'+k+'" style="--p:'+Math.round(r*100)+'%">'+d+'</button>';
+    cells+='<button class="c'+(r>=.6?' hi':'')+(fut?' fut':'')+(k===tk?' tdy':'')+'" data-a="pick" data-k="'+k+'" style="--p:'+Math.round(r*100)+'%">'+d+(r>=1?'<span class="tr">🏆</span>':'')+'</button>';
   }
   var h='<div class="nav"><button data-a="prev">‹</button><b>'+vy+' 年 '+(vm+1)+' 月</b><button data-a="next">›</button></div>';
   h+='<div class="grid">'+WD.split('').map(function(w){return '<div class="wd">'+w+'</div>'}).join('')+cells+'</div>';
-  h+='<div class="stats"><div class="st"><b>'+streak()+'</b><small>連續全勾天數</small></div><div class="st"><b>'+full+'</b><small>本月全勾天數</small></div><div class="st"><b>'+(cnt?Math.round(sum/cnt*100):0)+'%</b><small>本月平均完成</small></div></div>';
+  h+='<div class="stats"><div class="st"><b>'+streak()+'</b><small>連續全勾天數</small></div><div class="st"><b>'+full+'</b><small>本月 🏆 天數</small></div><div class="st"><b>'+(cnt?Math.round(sum/cnt*100):0)+'%</b><small>本月平均完成</small></div></div>';
   h+='<div class="hint">顏色越深代表完成越多。點日期可以查看或補勾。</div>';
   return h;
 }
