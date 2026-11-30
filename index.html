@@ -45,6 +45,16 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 input{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
 .btn{background:var(--accent);color:#fff;border-radius:10px;padding:0 16px;font-weight:600}
 .del{color:#c0504d;padding:0 8px;font-size:20px}
+.mv{padding:0 8px;font-size:18px;color:var(--muted)}
+.mv:disabled{opacity:.25;cursor:default}
+.hd{flex:none;display:grid;place-items:center;width:36px;font-size:22px;color:var(--muted);touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+#list{position:relative}
+.set{will-change:transform}
+.set.dragging,.set.settling{position:relative;z-index:5;background:var(--bg);border-radius:14px}
+.set.settling{box-shadow:0 0 0 rgba(0,0,0,0)}
+.set.dragging{scale:1.03;box-shadow:0 10px 28px rgba(0,0,0,.28);transition:scale .16s ease-out,box-shadow .16s ease-out}
+.set.dragging .hd{color:var(--accent)}
+@media (prefers-reduced-motion:reduce){.set,.set *{transition:none!important}}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px))}
 nav.tabs button{flex:1;max-width:160px;padding:10px 0;font-size:15px;color:var(--muted);border-radius:10px}
 nav.tabs button.on{color:var(--accent);font-weight:700}
@@ -104,12 +114,14 @@ function vHist(){
   return h;
 }
 function vSet(){
-  var h='<h1>設定</h1><div class="sub">可以修改、刪除或新增每日項目，過往紀錄會保留。</div>';
+  var h='<h1>設定</h1><div class="sub">可以修改、刪除、新增項目，按住左邊的 ≡ 上下拖曳即可調整順序，過往紀錄會保留。</div>';
+  h+='<div id="list">';
   state.items.forEach(function(it){
-    h+='<div class="set"><input value="'+esc(it.name)+'" data-a="ren" data-id="'+it.id+'"><button class="del" data-a="del" data-id="'+it.id+'" aria-label="刪除">✕</button></div>';
+    h+='<div class="set" data-id="'+it.id+'"><span class="hd" aria-label="拖曳排序">≡</span><input value="'+esc(it.name)+'" data-a="ren" data-id="'+it.id+'"><button class="del" data-a="del" data-id="'+it.id+'" aria-label="刪除">✕</button></div>';
   });
+  h+='</div>';
   h+='<div class="set"><input id="new" placeholder="新增項目…"><button class="btn" data-a="add">新增</button></div>';
-  h+='<div class="hint">資料只存在這支手機的瀏覽器裡。請固定從主畫面圖示開啟，紀錄才會連貫。</div>';
+  h+='<div class="hint">資料只存在這支手機的瀏覽器裡。請固定從主畫面圖示開啟，紀錄才會連貫。（版本 1.4）</div>';
   return h;
 }
 function render(){
@@ -128,6 +140,10 @@ document.addEventListener('click',function(e){
   else if(a==='prev'){vm--;if(vm<0){vm=11;vy--}}
   else if(a==='next'){vm++;if(vm>11){vm=0;vy++}}
   else if(a==='del'){state.items=state.items.filter(function(i){return i.id!==b.dataset.id});save()}
+  else if(a==='up'||a==='down'){
+    var ix=state.items.findIndex(function(i){return i.id===b.dataset.id}),jx=a==='up'?ix-1:ix+1;
+    if(ix>=0&&jx>=0&&jx<state.items.length){var tmp=state.items[ix];state.items[ix]=state.items[jx];state.items[jx]=tmp;save()}
+  }
   else if(a==='add'){var v=document.getElementById('new').value.trim();if(!v)return;state.items.push({id:'i'+Date.now(),name:v});save()}
   render();
 });
@@ -138,6 +154,47 @@ document.addEventListener('change',function(e){
   }
 });
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&tab==='today'&&sel!==key(new Date())&&!window.__manual){}});
+var drag=null,settling=false;
+document.addEventListener('pointerdown',function(e){
+  if(settling)return;
+  var hd=e.target.closest&&e.target.closest('.hd');if(!hd)return;
+  var row=hd.closest('.set');e.preventDefault();
+  drag={row:row,off:e.clientY-row.getBoundingClientRect().top};
+  row.classList.add('dragging');
+  try{hd.setPointerCapture(e.pointerId)}catch(err){}
+});
+document.addEventListener('pointermove',function(e){
+  if(!drag)return;
+  var list=document.getElementById('list'),all=[].slice.call(list.children);
+  var others=all.filter(function(r){return r!==drag.row}),idx=others.length,i;
+  var py=e.clientY-list.getBoundingClientRect().top;
+  for(i=0;i<others.length;i++){if(py<others[i].offsetTop+others[i].offsetHeight/2){idx=i;break}}
+  if(all.indexOf(drag.row)!==idx){
+    var first=others.map(function(o){return o.getBoundingClientRect().top});
+    others.slice(0,idx).forEach(function(o){list.insertBefore(o,drag.row)});
+    others.slice(idx).reverse().forEach(function(o){list.insertBefore(o,drag.row.nextSibling)});
+    others.forEach(function(o){o.style.transition='none';o.style.transform=''});
+    others.forEach(function(o,k){var dy=first[k]-o.getBoundingClientRect().top;if(Math.abs(dy)>1)o.style.transform='translateY('+dy+'px)'});
+    void list.offsetHeight;
+    others.forEach(function(o){o.style.transition='transform .22s cubic-bezier(.2,.8,.2,1)';o.style.transform=''});
+  }
+  drag.row.style.transform='none';
+  var nat=drag.row.getBoundingClientRect().top;
+  drag.row.style.transform='translateY('+(e.clientY-drag.off-nat)+'px)';
+});
+function endDrag(){
+  if(!drag)return;
+  var d=drag;drag=null;settling=true;
+  var ids=[].slice.call(document.getElementById('list').children).map(function(r){return r.dataset.id});
+  state.items.sort(function(a,b){return ids.indexOf(a.id)-ids.indexOf(b.id)});
+  save();
+  d.row.classList.remove('dragging');d.row.classList.add('settling');
+  d.row.style.transition='transform .2s cubic-bezier(.2,.8,.2,1),scale .2s ease-out,box-shadow .2s ease-out';
+  d.row.style.transform='none';
+  setTimeout(function(){settling=false;render()},220);
+}
+document.addEventListener('pointerup',endDrag);
+document.addEventListener('pointercancel',endDrag);
 render();
 </script>
 </body>
