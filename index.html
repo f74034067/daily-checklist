@@ -126,8 +126,34 @@ function vSet(){
   });
   h+='</div>';
   h+='<div class="set"><input id="new" placeholder="新增項目…"><button class="btn" data-a="add">新增</button></div>';
+  h+='<div class="set" style="margin-top:18px"><button class="btn" data-a="export" style="flex:1;padding:12px;font-size:16px">匯出全部紀錄</button></div>';
+  h+='<div class="hint">按下後會把全部日期的紀錄複製成 JSON；如果沒有自動複製，請長按下方文字框全選複製，再貼給幽靈匯入。</div>';
+  h+='<textarea id="exportBox" readonly rows="6" style="display:none;width:100%;box-sizing:border-box;margin-top:8px;font-size:12px" placeholder="匯出內容會出現在這裡"></textarea>';
+  h+='<div class="hint" id="exportMsg"></div>';
   h+='<div class="hint">資料只存在這支手機的瀏覽器裡。請固定從主畫面圖示開啟，紀錄才會連貫。（版本 '+APP_VER+'）</div>';
   return h;
+}
+
+function exportAll(){
+  var dates=Object.keys(state.days).sort();
+  var data={app:'daily-checklist',version:APP_VER,exportedAt:new Date().toISOString(),
+    items:state.items.map(function(it,i){return {order:i+1,id:it.id,name:it.name}}),
+    days:{},records:[]};
+  dates.forEach(function(d){
+    var ids=(state.days[d]||[]).slice();
+    data.days[d]=ids;
+    data.records.push({date:d,checked:ids.map(function(id){
+      var idx=state.items.findIndex(function(it){return it.id===id});
+      return {order:idx>=0?idx+1:null,id:id,name:idx>=0?state.items[idx].name:null};
+    })});
+  });
+  var text=JSON.stringify(data,null,2);
+  var box=document.getElementById('exportBox'),msg=document.getElementById('exportMsg');
+  if(box){box.style.display='block';box.value=text;box.focus();box.select()}
+  function ok(){if(msg)msg.textContent='已複製全部 '+dates.length+' 天的紀錄，貼給幽靈就可以了。'}
+  function fallback(){if(msg)msg.textContent='自動複製失敗，請長按上方文字框全選複製，再貼給幽靈。'}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(ok,fallback)}
+  else{try{document.execCommand('copy')?ok():fallback()}catch(e){fallback()}}
 }
 function render(){
   $app=document.getElementById('app');
@@ -145,6 +171,7 @@ document.addEventListener('click',function(e){
   else if(a==='gotoday'){sel=key(new Date())}
   else if(a==='prev'){vm--;if(vm<0){vm=11;vy--}}
   else if(a==='next'){vm++;if(vm>11){vm=0;vy++}}
+  else if(a==='export'){exportAll();return}
   else if(a==='del'){state.items=state.items.filter(function(i){return i.id!==b.dataset.id});save()}
   else if(a==='up'||a==='down'){
     var ix=state.items.findIndex(function(i){return i.id===b.dataset.id}),jx=a==='up'?ix-1:ix+1;
@@ -217,7 +244,7 @@ document.addEventListener('touchend',function(e){
   var t=e.changedTouches[0],dx=t.clientX-tx,dy=t.clientY-ty;
   if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.6&&Date.now()-tt<700)swipeTo(dx<0?1:-1);
 },{passive:true});
-var APP_VER='1.6';
+var APP_VER='1.7';
 function checkUpdate(){
   try{
     fetch(location.pathname,{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){
